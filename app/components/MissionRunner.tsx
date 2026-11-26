@@ -6,7 +6,7 @@ import type { MissionField } from "@/lib/missions";
 type MissionInfo = { id: string; nazwa: string; opis: string; pola: MissionField[] };
 type Source = { url: string; title: string };
 type Result =
-  | { rodzaj: "raport"; tekst: string; zrodla: Source[] }
+  | { rodzaj: "raport"; tekst: string; zrodla: Source[] | null }
   | {
       rodzaj: "tabela";
       firmy: string[];
@@ -176,8 +176,8 @@ export default function MissionRunner({ missions }: { missions: MissionInfo[] })
               </p>
             </>
           )}
-          <h3>Źródła</h3>
-          {result.zrodla.length > 0 ? (
+          {result.zrodla && <h3>Źródła</h3>}
+          {!result.zrodla ? null : result.zrodla.length > 0 ? (
             <ol>
               {result.zrodla.map((source) => (
                 <li key={source.url}>

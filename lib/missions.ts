@@ -106,6 +106,47 @@ Nie wymyślaj liczb ani cen. Nie dodawaj adresów stron — źródła dołączy 
       return null;
     },
   },
+  {
+    // Moja misja (warsztat 3). Kontrakt:
+    // Cel: zamienić notatki albo tekst z lekcji w krótką ściągę i listę zadań do zrobienia.
+    // Wejście: wklejone notatki z zajęć albo fragment tekstu lekcji.
+    // Narzędzia: nic — agent pracuje tylko na wklejonym tekście.
+    // Wynik: trzy sekcje: Najważniejsze pojęcia, Do zrobienia (zadanie i termin), Pytania do prowadzącego.
+    // Kontrola: każde zadanie ma termin albo „brak terminu”; nic spoza wklejonego tekstu.
+    id: "notatka-z-lekcji",
+    nazwa: "Notatka z lekcji",
+    opis: "Wklej notatki albo tekst lekcji — agent zrobi ściągę z pojęciami, listę zadań z terminami i pytania do prowadzącego.",
+    pola: [
+      {
+        name: "tekst",
+        label: "Notatki albo tekst lekcji",
+        placeholder: "Wklej tutaj swoje notatki z zajęć albo fragment tekstu lekcji…",
+        maxLength: 40_000,
+        multiline: true,
+      },
+    ],
+    narzedzia: "brak",
+    wynik: "raport",
+    instrukcja: `
+Jesteś pomocnikiem kursanta. Dostajesz notatki z zajęć albo tekst lekcji kursu.
+Pracujesz WYŁĄCZNIE na wklejonym tekście — nie dopisujesz niczego z własnej wiedzy.
+
+Napisz po polsku, prostym językiem, dokładnie trzy sekcje, w tej kolejności, z nagłówkami zaczynającymi się od "## ":
+## Najważniejsze pojęcia
+(3–8 punktów w formacie "- pojęcie: wyjaśnienie w jednym prostym zdaniu")
+## Do zrobienia
+(każde zadanie w osobnej linii: "- co zrobić — termin". Termin bierzesz tylko z tekstu;
+gdy w tekście go nie ma, napisz "brak terminu". Gdy w tekście są punkty, dopisz je w nawiasie.)
+## Pytania do prowadzącego
+(2–4 punkty: rzeczy niejasne, sprzeczne albo niedopowiedziane w tekście)
+
+Zasady:
+- Nie wymyślaj zadań, terminów, punktów ani pojęć, których nie ma w tekście.
+- Gdy w tekście nie ma żadnych zadań, w sekcji "Do zrobienia" napisz jeden punkt: "- brak zadań w tekście".
+- Bez wstępów i bez zwrotów do czytelnika — od razu pierwszy nagłówek.
+`.trim(),
+    zadanie: (dane) => `TEKST DO OPRACOWANIA:\n${dane.tekst}`,
+  },
 ];
 
 export function findMission(id: unknown): Mission | undefined {

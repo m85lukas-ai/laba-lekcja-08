@@ -58,7 +58,9 @@ export async function POST(req: Request) {
       if (!research.tekst) {
         return Response.json({ error: "Agent nie przygotował wyniku. Uruchom misję jeszcze raz." }, { status: 502 });
       }
-      return Response.json({ rodzaj: "raport", tekst: research.tekst, zrodla: research.zrodla });
+      // Misja bez internetu nie ma źródeł — wtedy nie pokazujemy tej sekcji wcale.
+      const zrodla = mission.narzedzia === "internet" ? research.zrodla : null;
+      return Response.json({ rodzaj: "raport", tekst: research.tekst, zrodla });
     }
 
     // Tabela: krok 2 — notatki z kroku 1 układamy w ustalone pola.
