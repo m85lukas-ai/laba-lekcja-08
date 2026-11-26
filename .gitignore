@@ -46,3 +46,6 @@ next-env.d.ts
 *.msi
 *.pdf
 zrzuty/
+
+# zrzuty i PDF pracy domowej — nie wysyłamy na GitHub
+/praca domowa/
