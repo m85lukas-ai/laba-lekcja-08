@@ -459,3 +459,35 @@ textarea {
 .or {
   text-align: center;
 }
+
+/* Triage poczty: karty z wynikami */
+.triage-cards {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.triage-card {
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.triage-card h2 {
+  margin-bottom: 2px;
+}
+
+.triage-card.prio-wysoki { border-left-color: #d64545; }
+.triage-card.prio-średni { border-left-color: #e0a100; }
+.triage-card.prio-niski { border-left-color: #4a9d5b; }
+
+.triage-card .draft {
+  white-space: pre-wrap;
+  font-family: inherit;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  margin: 8px 0;
+}
