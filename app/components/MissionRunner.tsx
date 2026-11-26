@@ -5,7 +5,15 @@ import type { MissionField } from "@/lib/missions";
 
 type MissionInfo = { id: string; nazwa: string; opis: string; pola: MissionField[] };
 type Source = { url: string; title: string };
-type Result = { tekst: string; zrodla: Source[] };
+type Result =
+  | { rodzaj: "raport"; tekst: string; zrodla: Source[] }
+  | {
+      rodzaj: "tabela";
+      firmy: string[];
+      wiersze: { kryterium: string; wartosci: string[] }[];
+      rekomendacja: { firma: string; uzasadnienie: string };
+      zrodla: Source[];
+    };
 
 // Zamienia tekst raportu na nagłówki, listy i akapity.
 // Model pisze nagłówki jako "## …" i punkty jako "- …".
@@ -135,7 +143,39 @@ export default function MissionRunner({ missions }: { missions: MissionInfo[] })
 
       {result && (
         <section className="mission-result">
-          {renderReport(result.tekst)}
+          {result.rodzaj === "raport" && renderReport(result.tekst)}
+          {result.rodzaj === "tabela" && (
+            <>
+              <div className="table-wrap">
+                <table className="comparison">
+                  <thead>
+                    <tr>
+                      <th>Kryterium</th>
+                      {result.firmy.map((firma) => (
+                        <th key={firma}>{firma}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.wiersze.map((row) => (
+                      <tr key={row.kryterium}>
+                        <th>{row.kryterium}</th>
+                        {row.wartosci.map((value, i) => (
+                          <td key={i} className={value === "brak danych" ? "muted" : undefined}>
+                            {value}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <h3>Rekomendacja</h3>
+              <p>
+                <strong>{result.rekomendacja.firma}</strong> — {result.rekomendacja.uzasadnienie}
+              </p>
+            </>
+          )}
           <h3>Źródła</h3>
           {result.zrodla.length > 0 ? (
             <ol>

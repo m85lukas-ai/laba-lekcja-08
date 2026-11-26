@@ -519,3 +519,25 @@ textarea {
 .mission-result ol {
   padding-left: 22px;
 }
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table.comparison {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+
+table.comparison th,
+table.comparison td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+table.comparison thead th {
+  background: var(--card);
+}

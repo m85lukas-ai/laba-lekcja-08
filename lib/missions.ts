@@ -18,10 +18,23 @@ export type Mission = {
   opis: string;
   pola: MissionField[];
   narzedzia: "internet" | "brak";
+  // "raport" = tekst z sekcjami; "tabela" = porównanie w ustalonych polach (lib/comparison.ts).
+  wynik: "raport" | "tabela";
   instrukcja: string; // instrukcja (prompt) misji
   // Zamienia wypełnione pola na tekst zadania dla modelu.
   zadanie: (dane: Record<string, string>) => string;
+  // Dodatkowe sprawdzenie danych; zwraca komunikat błędu albo null, gdy wszystko w porządku.
+  sprawdz?: (dane: Record<string, string>) => string | null;
 };
+
+function countCriteria(text: string): number {
+  return new Set(
+    text
+      .split(",")
+      .map((c) => c.trim().toLowerCase())
+      .filter(Boolean),
+  ).size;
+}
 
 export const MISSIONS: Mission[] = [
   {
@@ -37,6 +50,7 @@ export const MISSIONS: Mission[] = [
       },
     ],
     narzedzia: "internet",
+    wynik: "raport",
     instrukcja: `
 Jesteś analitykiem. Przygotowujesz krótki raport po polsku na zadany temat.
 Najpierw użyj wyszukiwania w internecie, potem pisz raport WYŁĄCZNIE na podstawie znalezionych stron.
@@ -56,6 +70,41 @@ Zasady:
 - Bez wstępów i bez zwrotów do czytelnika — od razu pierwszy nagłówek.
 `.trim(),
     zadanie: (dane) => `Temat raportu: ${dane.temat}`,
+  },
+  {
+    id: "porownanie",
+    nazwa: "Porównanie trzech firm",
+    opis: "Wpisz trzy firmy lub produkty i kryteria — agent poszuka w internecie i pokaże tabelę z rekomendacją.",
+    pola: [
+      { name: "firma1", label: "Firma 1", placeholder: "np. Duolingo", maxLength: 80 },
+      { name: "firma2", label: "Firma 2", placeholder: "np. Babbel", maxLength: 80 },
+      { name: "firma3", label: "Firma 3", placeholder: "np. Busuu", maxLength: 80 },
+      {
+        name: "kryteria",
+        label: "Kryteria (po przecinku, od 2 do 5)",
+        placeholder: "np. cena miesięczna w Polsce, liczba języków, czy jest wersja darmowa",
+        maxLength: 300,
+      },
+    ],
+    narzedzia: "internet",
+    wynik: "tabela",
+    // Krok 1: zebranie informacji ze źródłami. Krok 2 (układanie w tabelę) jest w lib/comparison.ts.
+    instrukcja: `
+Jesteś analitykiem. Zbierasz informacje do porównania trzech firm lub produktów.
+Użyj wyszukiwania w internecie — osobno dla każdej firmy, jeśli trzeba.
+
+Napisz po polsku zwięzłe notatki: dla każdej firmy osobny nagłówek, a pod nim po jednym punkcie
+na każde kryterium. Przy każdym punkcie podaj konkretną wartość znalezioną na stronach.
+Gdy czegoś nie znalazłeś, napisz przy tym kryterium: brak danych.
+Nie wymyślaj liczb ani cen. Nie dodawaj adresów stron — źródła dołączy serwer.
+`.trim(),
+    zadanie: (dane) =>
+      `Firmy do porównania: 1) ${dane.firma1}, 2) ${dane.firma2}, 3) ${dane.firma3}.\nKryteria: ${dane.kryteria}`,
+    sprawdz: (dane) => {
+      const count = countCriteria(dane.kryteria);
+      if (count < 2 || count > 5) return `Podaj od 2 do 5 kryteriów oddzielonych przecinkami (teraz: ${count}).`;
+      return null;
+    },
   },
 ];
 

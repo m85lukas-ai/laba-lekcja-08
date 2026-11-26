@@ -1,6 +1,7 @@
-import { generateText, isStepCount } from "ai";
+import { Output, generateText, isStepCount } from "ai";
 import { getCurrentUser } from "@/lib/auth";
-import { findMission } from "@/lib/missions";
+import { COMPARISON_TABLE_INSTRUCTIONS, NO_DATA, comparisonSchema, parseCriteria } from "@/lib/comparison";
+import { findMission, type Mission } from "@/lib/missions";
 import { chatModel, isModelConfigured, webSearchTool } from "@/lib/model";
 import { MAX_STEPS } from "@/lib/tools";
 
@@ -43,31 +44,60 @@ export async function POST(req: Request) {
     }
     dane[field.name] = value;
   }
+  const problem = mission.sprawdz?.(dane);
+  if (problem) {
+    return Response.json({ error: problem }, { status: 400 });
+  }
 
-  // 3. Agent pracuje. Limit kroków jak w czacie, żeby misja na pewno się skończyła.
+  // 3. Agent pracuje. Cała misja (wszystkie kroki) ma najwyżej 55 sekund.
+  const signal = AbortSignal.timeout(55_000);
   try {
-    const result = await generateText({
+    const research = await gather(mission, dane, signal);
+
+    if (mission.wynik === "raport") {
+      if (!research.tekst) {
+        return Response.json({ error: "Agent nie przygotował wyniku. Uruchom misję jeszcze raz." }, { status: 502 });
+      }
+      return Response.json({ rodzaj: "raport", tekst: research.tekst, zrodla: research.zrodla });
+    }
+
+    // Tabela: krok 2 — notatki z kroku 1 układamy w ustalone pola.
+    const firmy = [dane.firma1, dane.firma2, dane.firma3];
+    const kryteria = parseCriteria(dane.kryteria);
+    const { output } = await generateText({
       model: chatModel(),
-      instructions: mission.instrukcja,
-      prompt: mission.zadanie(dane),
-      tools: mission.narzedzia === "internet" ? { wyszukiwanie: webSearchTool() } : {},
-      stopWhen: isStepCount(MAX_STEPS),
-      abortSignal: AbortSignal.timeout(55_000),
+      instructions: COMPARISON_TABLE_INSTRUCTIONS,
+      prompt: [
+        `Firmy (w tej kolejności): ${firmy.map((f, i) => `${i + 1}) ${f}`).join(", ")}`,
+        `Kryteria (w tej kolejności): ${kryteria.join("; ")}`,
+        "",
+        "NOTATKI Z WYSZUKIWANIA:",
+        research.tekst || "(brak notatek — wyszukiwanie nic nie zwróciło)",
+      ].join("\n"),
+      output: Output.object({ schema: comparisonSchema }),
+      abortSignal: signal,
     });
 
-    // Źródła bierzemy z wyników wyszukiwania, a nie z tekstu modelu — tych adresów model nie wymyślił.
-    const seen = new Set<string>();
-    const zrodla: Source[] = [];
-    for (const source of result.sources) {
-      if (source.sourceType !== "url" || seen.has(source.url)) continue;
-      seen.add(source.url);
-      zrodla.push({ url: source.url, title: source.title || source.url });
+    // Modelowi nie ufamy na słowo: sprawdzamy kształt i sami pilnujemy wierszy i kolumn.
+    const checked = comparisonSchema.safeParse(output);
+    if (!checked.success) {
+      return Response.json({ error: "Model zwrócił tabelę w złym formacie. Uruchom misję jeszcze raz." }, { status: 502 });
     }
+    const wiersze = kryteria.map((kryterium, index) => {
+      const row =
+        checked.data.wiersze.find((w) => w.kryterium.trim().toLowerCase() === kryterium.toLowerCase()) ??
+        checked.data.wiersze[index];
+      const wartosci = firmy.map((_, i) => row?.wartosci[i]?.trim() || NO_DATA);
+      return { kryterium, wartosci };
+    });
 
-    if (!result.text.trim()) {
-      return Response.json({ error: "Agent nie przygotował wyniku. Uruchom misję jeszcze raz." }, { status: 502 });
-    }
-    return Response.json({ tekst: result.text.trim(), zrodla });
+    return Response.json({
+      rodzaj: "tabela",
+      firmy,
+      wiersze,
+      rekomendacja: checked.data.rekomendacja,
+      zrodla: research.zrodla,
+    });
   } catch (error) {
     console.error(`Misja ${mission.id}:`, error);
     const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
@@ -80,4 +110,26 @@ export async function POST(req: Request) {
       { status: 502 },
     );
   }
+}
+
+// Krok 1 każdej misji: agent pracuje z narzędziami i pisze tekst.
+// Źródła bierzemy z wyników wyszukiwania, a nie z tekstu modelu — tych adresów model nie wymyślił.
+async function gather(mission: Mission, dane: Record<string, string>, signal: AbortSignal) {
+  const result = await generateText({
+    model: chatModel(),
+    instructions: mission.instrukcja,
+    prompt: mission.zadanie(dane),
+    tools: mission.narzedzia === "internet" ? { wyszukiwanie: webSearchTool() } : {},
+    stopWhen: isStepCount(MAX_STEPS),
+    abortSignal: signal,
+  });
+
+  const seen = new Set<string>();
+  const zrodla: Source[] = [];
+  for (const source of result.sources) {
+    if (source.sourceType !== "url" || seen.has(source.url)) continue;
+    seen.add(source.url);
+    zrodla.push({ url: source.url, title: source.title || source.url });
+  }
+  return { tekst: result.text.trim(), zrodla };
 }
