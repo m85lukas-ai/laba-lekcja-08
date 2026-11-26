@@ -22,6 +22,12 @@ export const triageSchema = z.object({
     .string()
     .min(1)
     .describe("Szkic odpowiedzi po polsku: 3–5 zdań, uprzejmy, zakończony podpisem „Zespół obsługi”"),
+  zrodlo: z
+    .string()
+    .describe(
+      "Dokładny tytuł dokumentu z bazy wiedzy, z którego szkic bierze cenę, termin albo zasadę. " +
+        "Pusty tekst, gdy szkic nie korzysta z żadnego fragmentu.",
+    ),
 });
 
 export type Triage = z.infer<typeof triageSchema>;
@@ -49,7 +55,30 @@ Zasady szkicu:
   W takim miejscu napisz, że sprawa zostanie sprawdzona i wrócimy z odpowiedzią — bez podawania daty.
 - Gdy mail jest niejasny, nie zgaduj — w szkicu uprzejmie dopytaj, o co dokładnie chodzi.
 - Nie wymyślaj nazw produktów, kwot ani numerów.
+
+Baza wiedzy:
+- Pod mailem możesz dostać fragmenty z bazy wiedzy firmy (tytuł dokumentu i treść).
+- Fragment wolno wykorzystać TYLKO wtedy, gdy dotyczy dokładnie tej samej usługi lub sprawy, o którą pyta mail.
+  Cennik innej usługi to NIE jest odpowiedź — wtedy go pomiń.
+- Gdy korzystasz z fragmentu, wpisz jego tytuł dokładnie w polu "zrodlo". Gdy nie korzystasz — zostaw to pole puste.
+- Gdy mail pyta o cenę, termin albo zasadę, a w fragmentach nie ma odpowiedzi, wstaw w szkicu widoczny znacznik
+  [DO UZUPEŁNIENIA: czego brakuje], np. [DO UZUPEŁNIENIA: cena warsztatów ceramiki dla 8 osób].
+  Nigdy nie wymyślaj kwoty, terminu ani zasady.
 `.trim();
+
+const NEW_LINE = "\n";
+
+// Tekst wysyłany do modelu: mail i (jeśli są) fragmenty z bazy wiedzy.
+export function triagePrompt(email: string, fragments: { zrodlo: string; tresc: string }[]): string {
+  const context =
+    fragments.length === 0
+      ? "Fragmenty z bazy wiedzy: brak (nic nie znaleziono albo baza jest niedostępna)."
+      : [
+          "Fragmenty z bazy wiedzy:",
+          ...fragments.map((f, i) => `[${i + 1}] Tytuł: ${f.zrodlo} | Treść: ${f.tresc}`),
+        ].join(NEW_LINE);
+  return ["MAIL OD KLIENTA:", email, "", context].join(NEW_LINE);
+}
 
 // Dzieli wklejony tekst na maile. Separator: linia, w której są tylko trzy myślniki (---).
 export function splitEmails(text: string): string[] {

@@ -491,3 +491,14 @@ textarea {
   padding: 10px;
   margin: 8px 0;
 }
+
+.triage-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.label.prio-wysoki { border-color: #d64545; }
+.label.prio-średni { border-color: #e0a100; }
+.label.prio-niski { border-color: #4a9d5b; }

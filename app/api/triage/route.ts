@@ -1,11 +1,14 @@
 import { Output, generateText } from "ai";
 import { getCurrentUser } from "@/lib/auth";
+import { searchKnowledge, type KnowledgeHit } from "@/lib/knowledge";
 import { chatModel, isModelConfigured } from "@/lib/model";
+import { isDatabaseConfigured } from "@/lib/supabase";
 import {
   MAX_EMAILS,
   MAX_EMAIL_LENGTH,
   TRIAGE_INSTRUCTIONS,
   splitEmails,
+  triagePrompt,
   triageSchema,
   type Triage,
 } from "@/lib/triage";
@@ -51,11 +54,22 @@ async function triageOne(email: string): Promise<CardResult> {
   if (email.length > MAX_EMAIL_LENGTH) {
     return { ok: false, blad: `Ten mail jest za długi (limit ${MAX_EMAIL_LENGTH} znaków).` };
   }
+  // Najpierw baza wiedzy (ta sama funkcja co narzędzie searchKnowledge).
+  // Gdy baza nie działa, triage działa dalej — po prostu bez fragmentów.
+  let fragments: KnowledgeHit[] = [];
+  if (isDatabaseConfigured()) {
+    try {
+      fragments = await searchKnowledge(email, 3);
+    } catch (error) {
+      console.error("Triage — baza wiedzy:", error);
+    }
+  }
+
   try {
     const { output } = await generateText({
       model: chatModel(),
       instructions: TRIAGE_INSTRUCTIONS,
-      prompt: email,
+      prompt: triagePrompt(email, fragments),
       output: Output.object({ schema: triageSchema }),
     });
 
@@ -64,7 +78,10 @@ async function triageOne(email: string): Promise<CardResult> {
     if (!checked.success) {
       return { ok: false, blad: "Model zwrócił wynik w złym formacie. Kliknij „Posortuj” jeszcze raz." };
     }
-    return { ok: true, wynik: checked.data };
+    // Źródło pokazujemy tylko wtedy, gdy to tytuł dokumentu, który naprawdę wrócił z bazy.
+    const titles = new Set(fragments.map((f) => f.zrodlo));
+    const zrodlo = titles.has(checked.data.zrodlo.trim()) ? checked.data.zrodlo.trim() : "";
+    return { ok: true, wynik: { ...checked.data, zrodlo } };
   } catch (error) {
     console.error("Triage maila:", error);
     return { ok: false, blad: "Nie udało się przetworzyć tego maila. Kliknij „Posortuj” jeszcze raz." };

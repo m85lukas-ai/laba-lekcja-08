@@ -9,9 +9,19 @@ type Triage = {
   priorytet: string;
   uzasadnienie: string;
   szkic: string;
+  zrodlo: string;
 };
 
 type CardResult = { ok: true; wynik: Triage } | { ok: false; blad: string };
+
+const PRIORITY_ORDER = ["wysoki", "średni", "niski"];
+
+// Ranga karty do sortowania: wysoki = 0, średni = 1, niski = 2, błąd = na końcu.
+function rank(card: CardResult): number {
+  if (!card.ok) return PRIORITY_ORDER.length;
+  const index = PRIORITY_ORDER.indexOf(card.wynik.priorytet);
+  return index === -1 ? PRIORITY_ORDER.length : index;
+}
 
 // Formularz misji „Triage poczty” i karty z wynikami.
 export default function TriageForm() {
@@ -76,8 +86,25 @@ export default function TriageForm() {
       </form>
 
       {results.length > 0 && (
+        <p className="triage-summary">
+          {PRIORITY_ORDER.map((priority) => (
+            <span key={priority} className={`label prio-${priority}`}>
+              {priority}: {results.filter((card) => card.ok && card.wynik.priorytet === priority).length}
+            </span>
+          ))}
+          {results.some((card) => !card.ok) && (
+            <span className="label">błędy: {results.filter((card) => !card.ok).length}</span>
+          )}
+        </p>
+      )}
+
+      {results.length > 0 && (
         <div className="triage-cards">
-          {results.map((card, index) =>
+          {/* Numer = kolejność maila we wklejonym tekście. Sortowanie stabilne: przy tym samym priorytecie zostaje kolejność maili. */}
+          {results
+            .map((card, index) => ({ card, index }))
+            .sort((a, b) => rank(a.card) - rank(b.card))
+            .map(({ card, index }) =>
             card.ok ? (
               <article key={index} className={`triage-card prio-${card.wynik.priorytet}`}>
                 <h2>
@@ -90,6 +117,7 @@ export default function TriageForm() {
                 </div>
                 <p className="muted">{card.wynik.uzasadnienie}</p>
                 <pre className="draft">{card.wynik.szkic}</pre>
+                {card.wynik.zrodlo && <p className="small">📎 Źródło: {card.wynik.zrodlo}</p>}
                 <button type="button" className="ghost" onClick={() => copy(index, card.wynik.szkic)}>
                   {copied === index ? "Skopiowano ✓" : "Kopiuj szkic"}
                 </button>
