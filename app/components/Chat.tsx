@@ -368,6 +368,7 @@ export default function Chat({
           <Link href="/upload">Baza wiedzy</Link>
           <Link href="/dashboard">Asystent podróży</Link>
           <Link href="/email-triage">Triage</Link>
+          <Link href="/misje">Misje</Link>
           <button type="button" className="ghost" onClick={newConversation} disabled={busy}>
             Nowa rozmowa
           </button>
